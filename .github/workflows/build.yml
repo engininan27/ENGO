@@ -5,6 +5,28 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - name: Dosyalari klasorlere yerlestir
+        shell: bash
+        run: |
+          mkdir -p Source/Engine Source/UI Tests
+          missing=""
+          put() {
+            dest=$1; shift
+            for f in "$@"; do
+              src=$(find . -name "$f" -not -path "./.git/*" | head -n 1)
+              if [ -z "$src" ]; then echo "EKSIK DOSYA: $f"; missing=1
+              elif [ "$src" != "./$dest/$f" ]; then mv "$src" "$dest/"
+              fi
+            done
+          }
+          put Source/Engine Generator.cpp Generator.h Melody.h MidiWriter.h Styles.h
+          put Source/UI PianoRoll.cpp PianoRoll.h PluginEditor.cpp PluginEditor.h Theme.h
+          put Source PluginProcessor.cpp PluginProcessor.h
+          put Tests EngineTests.cpp
+          for f in CMakeLists.txt installer.iss; do
+            if [ ! -f "$f" ]; then echo "EKSIK DOSYA: $f"; missing=1; fi
+          done
+          if [ -n "$missing" ]; then exit 1; fi
       - run: cmake -B build -A x64
       - run: cmake --build build --config Release --parallel
       - run: ctest --test-dir build -C Release --output-on-failure
@@ -19,3 +41,4 @@ jobs:
           name: ENGO-Melody-Generator-VST3
           path: build/EngoMelody_artefacts/Release/VST3/
           if-no-files-found: error
+          
